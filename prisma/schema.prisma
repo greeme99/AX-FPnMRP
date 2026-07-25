@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 품목 유형: 완제품 / 반제품 / 원자재
+enum ItemType {
+  FG
+  SF
+  RM
+}
+
+enum PartnerType {
+  CUSTOMER
+  VENDOR
+  BOTH
+}
+
+enum OrderStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum OrderLineStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum PlanSource {
+  AUTO
+  MANUAL
+}
+
+// 발주패턴: 구매오더 / 납품오더 / JIT / 간판
+enum OrderPattern {
+  PO
+  DO
+  JIT
+  KANBAN
+}
+
+enum InventoryTxType {
+  IN // 입고
+  OUT // 출고
+  ADJUST // 실사 조정
+}
+
+model Item {
+  id            Int              @id @default(autoincrement())
+  code          String           @unique // 품목코드 (Excel import upsert 기준)
+  name          String
+  type          ItemType
+  uom           String           @default("EA")
+  spec          String?
+  // MDM 캐시 매핑 (05 §5.2 1단계, 06 ADR-009). MDM 품목 UUID 참조 — code 대사로 채운다.
+  mdmItemId     String?
+  defaultLineId Int?
+  defaultLine   ProductionLine?  @relation(fields: [defaultLineId], references: [id])
+  // ---- 발주 속성 (caretaker — 소유는 ERP 구매, 06 ADR-009. 과도기 보관, 신규 생성·변경 중단 준비) ----
+  moq             Int? // 최소발주수량
+  leadTimeDays    Int? // 구매 리드타임(일)
+  roundingValue   Int? // 발주 배수 (Rounding Value)
+  orderPattern    OrderPattern? // 발주패턴
+  defaultVendorId Int?
+  defaultVendor   Partner?      @relation("ItemVendor", fields: [defaultVendorId], references: [id])
+  isActive      Boolean          @default(true)
+  parentBoms    BomLine[]        @relation("BomParent")
+  childBoms     BomLine[]        @relation("BomChild")
+  orderLines    SalesOrderLine[]
+  planEntries   PlanEntry[]
+  results       ProductionResult[]
+  inventoryTxs  InventoryTx[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model BomLine {
+  id           Int   @id @default(autoincrement())
+  parentItemId Int
+  childItemId  Int
+  qtyPer       Float // 모품목 1개당 소요량
+  parentItem   Item  @relation("BomParent", fields: [parentItemId], references: [id], onDelete: Cascade)
+  childItem    Item  @relation("BomChild", fields: [childItemId], references: [id], onDelete: Cascade)
+
+  @@unique([parentItemId, childItemId])
+}
+
+model Partner {
+  id       Int          @id @default(autoincrement())
+  code     String       @unique
+  name     String
+  type     PartnerType
+  contact  String?
+  isActive Boolean      @default(true)
+  orders   SalesOrder[]
+  suppliedItems Item[] @relation("ItemVendor")
+}
+
+model ProductionLine {
+  id             Int         @id @default(autoincrement())
+  code           String      @unique
+  name           String
+  weeklyCapacity Int // 주간 CAPA (pcs/주)
+  dailyCapacity  Int? // 일일 CAPA (pcs/일) — 일별계획 부하 판정용
+  // MES 매핑 (Line→MES WorkCenter, 06 ADR-009)
+  mesWorkCenterCode String?
+  isActive       Boolean     @default(true)
+  siteId         Int?
+  site           Site?       @relation(fields: [siteId], references: [id])
+  facilities     Facility[]
+  planEntries    PlanEntry[]
+  defaultItems   Item[]
+  results        ProductionResult[]
+}
+
+// 사업장 (Site Master). Site > Line > Facility 계층.
+model Site {
+  id         Int              @id @default(autoincrement())
+  code       String           @unique
+  name       String
+  address    String?
+  // ERP 조직 매핑 (Site→ERP company_code, 06 ADR-009)
+  companyCode String?
+  isActive   Boolean          @default(true)
+  lines      ProductionLine[]
+  facilities Facility[]
+}
+
+// 설비 (Facility Master). 라인/사업장에 선택적으로 소속.
+model Facility {
+  id       Int             @id @default(autoincrement())
+  code     String          @unique
+  name     String
+  siteId   Int?
+  site     Site?           @relation(fields: [siteId], references: [id])
+  lineId   Int?
+  line     ProductionLine? @relation(fields: [lineId], references: [id])
+  // MES 매핑 (Facility→MES Machine, 06 ADR-009)
+  mesMachineCode String?
+  isActive Boolean         @default(true)
+}
+
+model SalesOrder {
+  id         Int              @id @default(autoincrement())
+  orderNo    String           @unique // 수주번호 (Excel import upsert 기준)
+  customerId Int
+  customer   Partner          @relation(fields: [customerId], references: [id])
+  orderDate  DateTime
+  status     OrderStatus      @default(OPEN)
+  memo       String?
+  lines      SalesOrderLine[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model SalesOrderLine {
+  id          Int             @id @default(autoincrement())
+  orderId     Int
+  lineNo      Int
+  itemId      Int
+  qty         Int
+  dueDate     DateTime
+  status      OrderLineStatus @default(OPEN)
+  order       SalesOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item        Item            @relation(fields: [itemId], references: [id])
+  planEntries PlanEntry[]
+  results     ProductionResult[]
+
+  @@unique([orderId, lineNo])
+}
+
+model PlanEntry {
+  id           Int              @id @default(autoincrement())
+  orderLineId  Int? // nullable: 향후 재고보충/예측생산 대비
+  itemId       Int
+  lineId       Int
+  weekStart    DateTime // 주 시작일(월요일), UTC 자정 정규화
+  qty          Int
+  source       PlanSource       @default(AUTO)
+  orderLine    SalesOrderLine?  @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  item         Item             @relation(fields: [itemId], references: [id])
+  line         ProductionLine   @relation(fields: [lineId], references: [id])
+  dailyEntries DailyPlanEntry[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([orderLineId, lineId, weekStart])
+  @@index([lineId, weekStart])
+  @@index([weekStart])
+}
+
+// 재고 트랜잭션 — qty는 부호 있는 증감량 (IN +, OUT -, ADJUST ±).
+// 현재고 = qty 합산. 실사 이관은 절대수량을 델타로 변환해 ADJUST로 기록한다.
+model InventoryTx {
+  id        Int             @id @default(autoincrement())
+  itemId    Int
+  date      DateTime // 발생 일자, UTC 자정 정규화
+  type      InventoryTxType
+  qty       Int
+  memo      String?
+  item      Item            @relation(fields: [itemId], references: [id])
+  createdAt DateTime        @default(now())
+
+  @@index([itemId, date])
+}
+
+// 생산실적 — 계획과 독립적으로 보존되는 사실 기록.
+// 수주라인 삭제 시에도 기록은 남긴다(SetNull). 계획(PlanEntry) 삭제와 무관.
+model ProductionResult {
+  id          Int             @id @default(autoincrement())
+  date        DateTime // 실적 일자, UTC 자정 정규화
+  lineId      Int
+  itemId      Int
+  orderLineId Int?
+  qty         Int             @default(0) // 양품 수량
+  defectQty   Int             @default(0) // 불량 수량
+  line        ProductionLine  @relation(fields: [lineId], references: [id])
+  item        Item            @relation(fields: [itemId], references: [id])
+  orderLine   SalesOrderLine? @relation(fields: [orderLineId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([date, lineId, itemId, orderLineId])
+  @@index([lineId, date])
+  @@index([date])
+}
+
+// 일별/라인별 생산계획 — 주간 PlanEntry를 일 단위로 분해한 하위 계획
+model DailyPlanEntry {
+  id          Int        @id @default(autoincrement())
+  planEntryId Int
+  date        DateTime // 해당 일자, UTC 자정 정규화
+  qty         Int
+  source      PlanSource @default(AUTO)
+  planEntry   PlanEntry  @relation(fields: [planEntryId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([planEntryId, date])
+  @@index([date])
+}
+
+/// 수신 Event 멱등 처리용 Inbox (06 ADR-005, Wave 2 W2-2).
+/// CloudEvent id를 PK로 삼아 at-least-once 재전송을 한 번만 반영한다.
+model InboxEvent {
+  eventId    String   @id
+  type       String
+  receivedAt DateTime @default(now())
+
+  @@index([type])
+}
