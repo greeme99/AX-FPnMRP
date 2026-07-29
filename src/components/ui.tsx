@@ -1,7 +1,7 @@
 export const inputCls =
   "border border-gray-300 rounded px-2 py-1 text-sm bg-white";
 export const btnCls =
-  "bg-slate-700 text-white rounded px-3 py-1 text-sm hover:bg-slate-600 disabled:opacity-50";
+  "bg-blue-600 text-white rounded-md px-3 py-1 text-sm hover:bg-blue-700 disabled:opacity-50";
 export const btnGhostCls =
   "border border-gray-300 rounded px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-100";
 export const thCls =
@@ -9,12 +9,12 @@ export const thCls =
 export const tdCls = "px-3 py-2 border-b text-sm";
 
 export function PageTitle({ children }: { children: React.ReactNode }) {
-  return <h1 className="text-xl font-bold mb-4">{children}</h1>;
+  return <h1 className="text-2xl font-bold mb-5">{children}</h1>;
 }
 
 export function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-4 mb-4">
+    <div className="bg-white border border-gray-200 rounded-md shadow-sm p-5 mb-4">
       {children}
     </div>
   );
