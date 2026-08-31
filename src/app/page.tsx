@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { Badge, Card, PageTitle } from "@/components/ui";
+// 전사 대시보드 룩앤필 통일 (2026-07-31). SSOT는 @/components/ax-dashboard.
+import {
+  DashboardKpiGrid,
+  DashboardMenuGrid,
+  DashboardSection,
+  statusFor,
+  type DashboardKpi,
+} from "@/components/ax-dashboard";
 import { achievementRate } from "@/lib/results";
 import {
   addWeeks,
@@ -73,9 +81,71 @@ export default async function DashboardPage() {
   const thisWeekResult = weekResults._sum.qty ?? 0;
   const rate = achievementRate(thisWeekPlan, thisWeekResult);
 
+  const defectQty = weekResults._sum.defectQty ?? 0;
+  const defectRate = thisWeekResult > 0 ? Math.round((defectQty / thisWeekResult) * 1000) / 10 : 0;
+
+  const kpis: DashboardKpi[] = [
+    {
+      id: "achievement", title: "계획대비 실적률", value: rate ?? 0, unit: "%",
+      status: statusFor(rate ?? 0, { warning: 80, danger: 60, lowerIsWorse: true }),
+      trend: (rate ?? 0) >= 100 ? "up" : "down", trendLabel: `${rate ?? 0}%`,
+    },
+    {
+      id: "weekResult", title: "이번 주 실적", value: thisWeekResult.toLocaleString(), unit: "EA",
+      status: "normal", trend: "flat", trendLabel: `계획 ${thisWeekPlan.toLocaleString()}`,
+    },
+    {
+      id: "unplanned", title: "미계획 수주 라인", value: unplanned.length, unit: "건",
+      status: statusFor(unplanned.length, { warning: 1, danger: 10 }),
+      trend: unplanned.length > 0 ? "up" : "flat", trendLabel: `${unplanned.length}건`,
+    },
+    {
+      id: "overload", title: "CAPA 초과", value: overloads.length, unit: "곳",
+      status: statusFor(overloads.length, { warning: 1, danger: 5 }),
+      trend: overloads.length > 0 ? "up" : "flat", trendLabel: `${overloads.length}곳`,
+    },
+    {
+      id: "dueSoon", title: "납기 임박 (7일)", value: dueSoon.length, unit: "건",
+      status: statusFor(dueSoon.length, { warning: 1, danger: 8 }),
+      trend: dueSoon.length > 0 ? "up" : "flat", trendLabel: `${dueSoon.length}건`,
+    },
+    {
+      id: "defect", title: "주간 불량률", value: defectRate, unit: "%",
+      status: statusFor(defectRate, { warning: 1, danger: 3 }),
+      trend: defectQty > 0 ? "up" : "flat", trendLabel: `${defectQty.toLocaleString()}EA`,
+    },
+    {
+      id: "lines", title: "가동 라인", value: lines.length, unit: "개",
+      status: "normal", trend: "flat", trendLabel: `${lines.length}개`,
+    },
+    {
+      id: "planEntries", title: "12주 계획 엔트리", value: entries.length, unit: "건",
+      status: "normal", trend: "flat", trendLabel: `${entries.length}건`,
+    },
+  ];
+
+  const menus = [
+    { id: "mps", label: "MPS", caption: "주별 기준생산계획", tone: "blue" as const, href: "/mps" },
+    { id: "mrp", label: "MRP", caption: "소요량 전개", tone: "purple" as const, href: "/mrp" },
+    { id: "daily", label: "일별계획·실적", caption: "실적 입력", tone: "green" as const, href: "/daily" },
+    { id: "orders", label: "수주", caption: "주문 관리", tone: "amber" as const, href: "/orders" },
+    { id: "inventory", label: "재고", caption: "재고 현황", tone: "cyan" as const, href: "/inventory" },
+    { id: "items", label: "품목", caption: "품목·BOM", tone: "rose" as const, href: "/items" },
+    { id: "partners", label: "거래처", caption: "고객·공급사", tone: "gray" as const, href: "/partners" },
+    { id: "mdm", label: "기준정보", caption: "라인·설비·사이트", tone: "indigo" as const, href: "/mdm" },
+  ];
+
   return (
-    <div>
+    <div className="space-y-5">
       <PageTitle>대시보드 — {weekLabel(thisWeek)} 주</PageTitle>
+
+      <DashboardSection title="주요 KPI" hint={`기준: ${weekLabel(thisWeek)} 주`}>
+        <DashboardKpiGrid items={kpis} />
+      </DashboardSection>
+
+      <DashboardSection title="메뉴">
+        <DashboardMenuGrid items={menus} />
+      </DashboardSection>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
