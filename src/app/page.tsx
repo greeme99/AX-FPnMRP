@@ -125,6 +125,7 @@ export default async function DashboardPage() {
   ];
 
   const menus = [
+    { id: "aps", label: "APS·SCP 관제", caption: "Asprova·3-Tier 최적화", tone: "indigo" as const, href: "/aps" },
     { id: "mps", label: "MPS", caption: "주별 기준생산계획", tone: "blue" as const, href: "/mps" },
     { id: "mrp", label: "MRP", caption: "소요량 전개", tone: "purple" as const, href: "/mrp" },
     { id: "daily", label: "일별계획·실적", caption: "실적 입력", tone: "green" as const, href: "/daily" },
@@ -137,7 +138,12 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <PageTitle>대시보드 — {weekLabel(thisWeek)} 주</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageTitle>AX-FPnMRP 통합 대시보드 — {weekLabel(thisWeek)} 주</PageTitle>
+        <Link href="/aps" className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">
+          Asprova APS·SCP 3-Tier 관제 열기 →
+        </Link>
+      </div>
 
       <DashboardSection title="주요 KPI" hint={`기준: ${weekLabel(thisWeek)} 주`}>
         <DashboardKpiGrid items={kpis} />

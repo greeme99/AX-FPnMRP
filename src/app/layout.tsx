@@ -1,10 +1,11 @@
+import Script from "next/script";
 import type { Metadata } from "next";
 import "./globals.css";
 import { PlatformShell } from "@/components/platform-shell";
 
 export const metadata: Metadata = {
-  title: "Prod.Plan 생산계획",
-  description: "수주 기반 주 단위 생산계획(MPS) 시스템",
+  title: "AX-FPnMRP 통합생산계획 (APS · SCP · MRP)",
+  description: "Asprova APS+SCP 벤치마크 기반 주간 MPS · 다단계 MRP · 일별 Work Order 최적화 시스템",
 };
 
 export default function RootLayout({
@@ -14,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" className="h-full antialiased">
-      <body><PlatformShell>{children}</PlatformShell></body>
+      <body><PlatformShell>{children}</PlatformShell><Script src="http://localhost:3010/ax-common.js" strategy="afterInteractive" /></body>
     </html>
   );
 }
