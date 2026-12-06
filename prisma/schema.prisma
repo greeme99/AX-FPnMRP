@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // 품목 유형: 완제품 / 반제품 / 원자재
@@ -220,6 +220,7 @@ model ProductionResult {
   orderLineId Int?
   qty         Int             @default(0) // 양품 수량
   defectQty   Int             @default(0) // 불량 수량
+  mesEventId  String?         @unique     // MES CloudEvent id 상관키 (D-PP-01)
   line        ProductionLine  @relation(fields: [lineId], references: [id])
   item        Item            @relation(fields: [itemId], references: [id])
   orderLine   SalesOrderLine? @relation(fields: [orderLineId], references: [id], onDelete: SetNull)
