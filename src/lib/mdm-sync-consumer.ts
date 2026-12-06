@@ -29,6 +29,21 @@ export interface MdmPartnerData {
   roles?: Array<{ role: string; isActive?: boolean }>;
 }
 
+export interface MesResourceData {
+  companyCode?: string;
+  plantCode?: string;
+  workCenterCode: string;
+  workCenterName: string;
+  weeklyCapacity?: number;
+  dailyCapacity?: number;
+  isActive?: boolean;
+  machines?: Array<{
+    machineCode: string;
+    name: string;
+    isActive?: boolean;
+  }>;
+}
+
 export interface MdmBomData {
   id: string;
   parentItemId: string;
@@ -213,4 +228,79 @@ export async function consumeMdmBomReleased(
 
   await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
   return { applied: true, parentItemId: parent.id, lineCount: resolved.length };
+}
+
+export async function consumeMesResourceSynced(
+  tx: Prisma.TransactionClient,
+  event: MdmCloudEvent<MesResourceData>,
+) {
+  const p = event.data;
+  if (!event.id || !event.type || !p?.workCenterCode || !p.workCenterName) {
+    return { applied: false, reason: "INVALID_PAYLOAD" as const };
+  }
+
+  if (await tx.inboxEvent.findUnique({ where: { eventId: event.id } })) {
+    return { applied: false, reason: "DUPLICATE_EVENT" as const };
+  }
+
+  const siteCode = p.plantCode || p.companyCode || "P01";
+  const site = await tx.site.upsert({
+    where: { code: siteCode },
+    create: {
+      code: siteCode,
+      name: `${siteCode} 사업장`,
+      companyCode: p.companyCode ?? "AX",
+      isActive: true,
+    },
+    update: {
+      companyCode: p.companyCode ?? "AX",
+      isActive: true,
+    },
+  });
+
+  const line = await tx.productionLine.upsert({
+    where: { code: p.workCenterCode },
+    create: {
+      code: p.workCenterCode,
+      name: p.workCenterName,
+      weeklyCapacity: p.weeklyCapacity ?? 5000,
+      dailyCapacity: p.dailyCapacity ?? 1000,
+      mesWorkCenterCode: p.workCenterCode,
+      siteId: site.id,
+      isActive: p.isActive !== false,
+    },
+    update: {
+      name: p.workCenterName,
+      mesWorkCenterCode: p.workCenterCode,
+      siteId: site.id,
+      isActive: p.isActive !== false,
+    },
+  });
+
+  let facilityCount = 0;
+  for (const m of p.machines ?? []) {
+    if (!m.machineCode || !m.name) continue;
+    await tx.facility.upsert({
+      where: { code: m.machineCode },
+      create: {
+        code: m.machineCode,
+        name: m.name,
+        siteId: site.id,
+        lineId: line.id,
+        mesMachineCode: m.machineCode,
+        isActive: m.isActive !== false,
+      },
+      update: {
+        name: m.name,
+        siteId: site.id,
+        lineId: line.id,
+        mesMachineCode: m.machineCode,
+        isActive: m.isActive !== false,
+      },
+    });
+    facilityCount += 1;
+  }
+
+  await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
+  return { applied: true, lineId: line.id, code: line.code, facilityCount };
 }
