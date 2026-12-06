@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AX-FP&amp;MRP | APS · MPS · MRP Production Planning (Interactive Demo)</title>
+  <style>
+    :root {
+      --navy: #1B2A4A;
+      --navy-dark: #13203A;
+      --navy-light: #263B66;
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --blue: #2563EB;
+      --blue-bg: #EFF6FF;
+      --indigo: #4F46E5;
+      --indigo-bg: #EEF2FF;
+      --green: #16A34A;
+      --green-bg: #F0FDF4;
+      --red: #DC2626;
+      --red-bg: #FEF2F2;
+      --amber: #D97706;
+      --amber-bg: #FFFBEB;
+      --gray: #6B7280;
+      --gray-bg: #F3F4F6;
+      --purple: #7C3AED;
+      --purple-bg: #F5F3FF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .top-header {
+      background: var(--navy);
+      color: #fff;
+      height: 52px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand strong { font-size: 17px; letter-spacing: 0.3px; }
+    .brand .sub { font-size: 12px; color: #CBD5E1; }
+    .demo-pill {
+      font-size: 11px; font-weight: 600; color: #DDD6FE;
+      border: 1px solid #A78BFA; background: rgba(124, 58, 237, 0.22);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .top-tools { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #E2E8F0; }
+    .search-box {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 6px; color: #fff; padding: 5px 10px; font-size: 13px; width: 220px;
+    }
+    .search-box::placeholder { color: #CBD5E1; }
+    .mod-nav {
+      background: var(--navy-dark);
+      color: #CBD5E1;
+      height: 40px; padding: 0 20px;
+      display: flex; align-items: center; gap: 4px; overflow-x: auto;
+    }
+    .mod-nav button {
+      background: transparent; border: none; color: #CBD5E1;
+      padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 500;
+      cursor: pointer; white-space: nowrap;
+    }
+    .mod-nav button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .mod-nav button.active { background: var(--blue); color: #fff; font-weight: 600; }
+
+    .shell { display: flex; min-height: calc(100vh - 92px); }
+    .sidebar {
+      width: 240px; flex-shrink: 0; background: var(--surface);
+      border-right: 1px solid var(--border); padding: 16px 12px;
+    }
+    .sidebar-head { padding: 0 8px 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .sidebar-head strong { display: block; font-size: 15px; color: var(--navy); }
+    .sidebar-head small { font-size: 12px; color: var(--muted); }
+    .side-group { margin-bottom: 14px; }
+    .side-group h3 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); padding: 0 8px 6px;
+    }
+    .side-item {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; background: transparent; border: none; text-align: left;
+      padding: 7px 10px; border-radius: 6px; font-size: 13px; color: var(--text); cursor: pointer;
+    }
+    .side-item:hover { background: var(--bg); }
+    .side-item.active { background: var(--blue-bg); color: var(--blue); font-weight: 600; }
+    .side-tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--gray-bg); color: var(--gray); }
+    .side-item.active .side-tag { background: #DBEAFE; color: var(--blue); }
+
+    .canvas { flex: 1; padding: 20px 24px 40px; max-width: 1440px; width: 100%; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    .page-head h1 { font-size: 20px; font-weight: 600; color: var(--navy); }
+    .page-head p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    .banner {
+      display: none; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px;
+      font-size: 13px; border: 1px solid; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .banner.show { display: flex; }
+    .banner.info { background: var(--blue-bg); border-color: #BFDBFE; color: #1E40AF; }
+    .banner.success { background: var(--green-bg); border-color: #BBF7D0; color: #166534; }
+    .banner.warn { background: var(--amber-bg); border-color: #FDE68A; color: #92400E; }
+    .banner.error { background: var(--red-bg); border-color: #FECACA; color: #991B1B; }
+    .banner button { background: transparent; border: none; font-size: 16px; cursor: pointer; color: inherit; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .kpi-card .label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .kpi-card .val { font-size: 24px; font-weight: 700; margin-top: 6px; color: var(--navy); }
+    .kpi-card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+    .panel-head h2 { font-size: 16px; font-weight: 600; color: var(--navy); }
+    .panel-head .hint { font-size: 12px; color: var(--muted); }
+
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .b-blue { background: var(--blue-bg); color: var(--blue); }
+    .b-indigo { background: var(--indigo-bg); color: var(--indigo); }
+    .b-green { background: var(--green-bg); color: var(--green); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .b-amber { background: var(--amber-bg); color: var(--amber); }
+    .b-gray { background: var(--gray-bg); color: var(--gray); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); border: 1px solid #C4B5FD; }
+
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #F8FAFC; color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+    tr:hover td { background: #F8FAFC; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .btn-primary:hover { background: var(--navy-light); }
+    .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-blue:hover { background: #1D4ED8; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-amber { background: var(--amber); color: #fff; border-color: var(--amber); }
+
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+      padding: 6px 9px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-family: inherit;
+    }
+    .mps-input { width: 78px; padding: 4px 6px; border: 1px solid #CBD5E1; border-radius: 5px; font-size: 13px; text-align: right; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .sidebar { width: 200px; }
+    }
+    @media (max-width: 780px) {
+      .sidebar { display: none; }
+      .search-box { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-header">
+    <div class="brand">
+      <strong>AX-FP&amp;MRP</strong>
+      <span class="sub">Finite Capacity APS · MPS · MRP · MES 실적 연계</span>
+      <span class="demo-pill">Static Demo · ADR-025</span>
+    </div>
+    <div class="top-tools">
+      <input id="globalSearch" class="search-box" type="search" placeholder="⌕ 품목, 수주, 라인, 자재 검색" />
+      <span>기준주차: <strong class="num">2026-W49</strong></span>
+    </div>
+  </header>
+
+  <nav class="mod-nav" aria-label="FP&MRP 업무 메뉴">
+    <button class="active" data-view="dashboard">통합 대시보드</button>
+    <button data-view="aps">APS·SCP 3-Tier 관제</button>
+    <button data-view="mps">MPS 주별 기준계획</button>
+    <button data-view="mrp">MRP 소요량 전개</button>
+    <button data-view="daily">일별계획 · MES 실적</button>
+    <button data-view="orders">수주 · 재고</button>
+    <button data-view="mdm">품목/BOM · 기준정보</button>
+  </nav>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <strong>AX-FP&amp;MRP</strong>
+        <small>PostgreSQL ppmrp · MES 연동</small>
+      </div>
+      <div class="side-group">
+        <h3>계획 · 최적화</h3>
+        <button class="side-item active" data-view="dashboard"><span>• 통합 대시보드</span><span class="side-tag">KPI</span></button>
+        <button class="side-item" data-view="aps"><span>• APS·SCP 3-Tier</span><span class="side-tag">Asprova</span></button>
+        <button class="side-item" data-view="mps"><span>• MPS 주별계획</span><span class="side-tag">12주</span></button>
+        <button class="side-item" data-view="mrp"><span>• MRP 소요량 전개</span><span class="side-tag">BOM</span></button>
+      </div>
+      <div class="side-group">
+        <h3>실행 · 기준정보</h3>
+        <button class="side-item" data-view="daily"><span>• 일별계획 · 실적</span><span class="side-tag">MES</span></button>
+        <button class="side-item" data-view="orders"><span>• 수주 · 재고 현황</span><span class="side-tag">ERP/WMS</span></button>
+        <button class="side-item" data-view="mdm"><span>• 품목/BOM · 라인</span><span class="side-tag">MDM</span></button>
+      </div>
+    </aside>
+
+    <main class="canvas">
+      <div id="banner" class="banner" role="alert">
+        <span id="bannerText"></span>
+        <button onclick="hideBanner()" aria-label="닫기">×</button>
+      </div>
+
+      <!-- 1. DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <div class="page-head">
+          <div>
+            <h1>AX-FP&amp;MRP 통합 대시보드 — 2026-W49 주</h1>
+            <p>전사 기준정보 동기화(MDM·MES·ERP·SCM) 기반 유한능력 생산계획 및 MRP 관제</p>
+          </div>
+          <button class="btn btn-blue" onclick="switchView('aps')">Asprova APS·SCP 3-Tier 관제 열기 →</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="label"><span>계획대비 실적률</span><span class="badge b-green" id="kpiRateBadge">양호</span></div>
+            <div class="val num" id="kpiRate">96.4%</div>
+            <div class="sub num" id="kpiRateSub">실적 4,820 / 계획 5,000 EA</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>미계획 수주 라인</span><span class="badge b-amber" id="kpiUnplanBadge">주의</span></div>
+            <div class="val num" id="kpiUnplan">2건</div>
+            <div class="sub">ERP 수주 확정 후 MPS 미배정</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>CAPA 초과 (향후 6주)</span><span class="badge b-red" id="kpiOverBadge">초과</span></div>
+            <div class="val num" id="kpiOver">2곳</div>
+            <div class="sub">주간 CAPA 100% 초과 라인×주차</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>주간 불량률 (MES 연동)</span><span class="badge b-green">목표 &lt; 1.0%</span></div>
+            <div class="val num" id="kpiDefect">0.6%</div>
+            <div class="sub num" id="kpiDefectSub">불량 29 EA · mesEventId 멱등 수신</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>라인별 W49 주간 CAPA 부하율 (%)</h2>
+              <span class="hint">100% 초과 시 빨강 경고 · MPS 탭에서 실시간 조정 가능</span>
+            </div>
+            <svg id="capaSvg" viewBox="0 0 520 210" width="100%" height="210" aria-label="라인별 CAPA 부하율"></svg>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>미계획 수주 · 납기 임박 알림</h2>
+              <button class="btn" onclick="switchView('orders')">수주 관리 →</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>수주번호</th><th>고객사</th><th>품목</th><th>수량</th><th>납기</th><th>상태</th></tr></thead>
+                <tbody id="dashOrderTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. APS / SCP 3-TIER GANTT -->
+      <section id="view-aps" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Asprova APS · SCP 3-Tier 유한능력 스케줄링</h1>
+            <p>최적화 알고리즘을 전환해 라인별 작업 배정(간트 차트), 총 완료시간(Makespan), 셋업시간, 납기지연 변화를 비교해 보세요.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-blue" onclick="setApsMode('EDD')">납기 준수 우선 (EDD)</button>
+            <button class="btn btn-primary" onclick="setApsMode('SETUP')">셋업 최소화 (Setup Opt)</button>
+            <button class="btn btn-green" onclick="setApsMode('LEVEL')">부하 평준화 (Leveling)</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="label"><span>적용 스케줄링 전략</span><span class="badge b-indigo" id="apsModeBadge">EDD</span></div><div class="val" id="apsModeName" style="font-size:18px;">납기 준수 우선</div><div class="sub">3-Tier Finite Capacity</div></div>
+          <div class="kpi-card"><div class="label"><span>총 Makespan</span><span class="badge b-blue">시간</span></div><div class="val num" id="apsMake">38.5 h</div><div class="sub">주간 가동 한도 48.0 h</div></div>
+          <div class="kpi-card"><div class="label"><span>총 품종교체(Setup)</span><span class="badge b-amber">손실</span></div><div class="val num" id="apsSetup">5.2 h</div><div class="sub">품목 전환 셋업 합계</div></div>
+          <div class="kpi-card"><div class="label"><span>납기 지연 오더</span><span class="badge b-green" id="apsLateBadge">0건</span></div><div class="val num" id="apsLate">0건</div><div class="sub">On-Time Delivery (OTD)</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>유한능력 라인별 간트 차트 (W49 · 0h ~ 48h)</h2>
+            <span class="hint">회색 블록: 품종교체 셋업 · 색상 블록: 생산 오더</span>
+          </div>
+          <svg id="ganttSvg" viewBox="0 0 880 230" width="100%" height="230" aria-label="APS 간트 차트"></svg>
+        </div>
+      </section>
+
+      <!-- 3. MPS -->
+      <section id="view-mps" class="view">
+        <div class="page-head">
+          <div>
+            <h1>MPS 주별 기준생산계획 (6주 Horizon)</h1>
+            <p>수량을 직접 수정하면 주간 CAPA 부하율(%)과 초과 경고가 즉시 재계산됩니다.</p>
+          </div>
+          <button class="btn btn-green" onclick="autoLevelMps()">⚡ CAPA 초과 자동 평준화 (Leveling)</button>
+        </div>
+        <div class="panel">
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>라인 (주간 CAPA)</th><th>대표 품목</th><th>W49</th><th>W50</th><th>W51</th><th>W52</th><th>W01</th><th>W02</th></tr>
+              </thead>
+              <tbody id="mpsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. MRP -->
+      <section id="view-mrp" class="view">
+        <div class="page-head">
+          <div>
+            <h1>MRP 자재소요량 전개 (다단계 BOM · MOQ · Lead Time)</h1>
+            <p>MPS 총소요량 → BOM 전개 → 가용재고 차감 → MOQ·발주배수(Rounding) 반영 순소요·계획발주 자동 산출</p>
+          </div>
+          <button class="btn btn-primary" onclick="runMrp()">↻ MRP 재전개 실행</button>
+        </div>
+        <div class="panel">
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>자재 코드</th><th>자재명</th><th>유형</th><th>총소요량</th><th>가용재고</th><th>안전재고</th><th>순소요량</th><th>MOQ / LT</th><th>계획발주량</th><th>발주패턴</th></tr>
+              </thead>
+              <tbody id="mrpTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DAILY & MES RESULTS -->
+      <section id="view-daily" class="view">
+        <div class="page-head">
+          <div>
+            <h1>일별 계획 · 생산실적 &amp; MES 이벤트 멱등 수신 (D-PP-01)</h1>
+            <p>MES 생산실적 CloudEvent(<code>mesEventId</code>) 수신 시 중복 이벤트를 차단하고 실적률을 즉시 갱신합니다.</p>
+          </div>
+          <button class="btn btn-blue" onclick="simMesEvent()">⚡ MES 실적 이벤트 수신 시뮬레이션 (멱등 테스트)</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>수동 일별 실적 입력</h2></div>
+          <form id="resultForm" class="form-row">
+            <div class="field"><label>라인</label><select id="fResLine"><option value="SMT-L1">SMT-L1</option><option value="SMT-L2">SMT-L2</option><option value="ASSY-L1">ASSY-L1</option><option value="TEST-L1">TEST-L1</option></select></div>
+            <div class="field"><label>품목</label><select id="fResItem"><option value="PRD-E2E-001">PRD-E2E-001 제어모듈</option><option value="PRD-INV-200">PRD-INV-200 인버터보드</option><option value="SEMI-E2E-001">SEMI-E2E-001 메인PCB</option></select></div>
+            <div class="field"><label>양품 수량</label><input id="fResQty" type="number" value="250" min="1" /></div>
+            <div class="field"><label>불량 수량</label><input id="fResDef" type="number" value="2" min="0" /></div>
+            <button type="submit" class="btn btn-primary">+ 실적 등록</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>일별 실적 이력</h2></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>일자</th><th>라인</th><th>품목</th><th>양품(EA)</th><th>불량(EA)</th><th>수신 경로 / mesEventId</th></tr></thead>
+              <tbody id="resTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ORDERS & INVENTORY -->
+      <section id="view-orders" class="view">
+        <div class="page-head">
+          <div><h1>수주 관리 &amp; 자재 재고 현황</h1><p>신규 수주를 등록하면 미계획 수주 KPI와 대시보드에 즉시 반영됩니다.</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>신규 수주 등록</h2></div>
+          <form id="orderForm" class="form-row">
+            <div class="field"><label>고객사</label><input id="fOrdCust" value="한빛전자" required /></div>
+            <div class="field"><label>완제품</label><select id="fOrdItem"><option value="PRD-E2E-001">PRD-E2E-001 제어모듈</option><option value="PRD-INV-200">PRD-INV-200 인버터보드</option></select></div>
+            <div class="field"><label>수량(EA)</label><input id="fOrdQty" type="number" value="400" min="10" /></div>
+            <div class="field"><label>납기일</label><input id="fOrdDue" type="date" value="2026-12-18" /></div>
+            <button type="submit" class="btn btn-primary">+ 수주 등록</button>
+          </form>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>수주 목록</h2></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>수주번호</th><th>고객사</th><th>품목</th><th>수량</th><th>납기</th><th>계획상태</th></tr></thead>
+                <tbody id="orderTbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>재고 현황 (가용 / 안전재고)</h2><span class="hint">입고 +100 버튼으로 MRP 재전개 확인</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>품목코드</th><th>품목명</th><th>유형</th><th>현재고</th><th>안전재고</th><th>조정</th></tr></thead>
+                <tbody id="invTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. MDM / BOM / LINES -->
+      <section id="view-mdm" class="view">
+        <div class="page-head">
+          <div><h1>품목 · BOM · 라인 기준정보 (ADR-025 전사 동기화)</h1><p>MDM(품목/BOM) · MES(라인/설비) · ERP(거래처/수주) 연동 현황</p></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>다단계 BOM 구조 (MDM EBOM 동기화)</h2><span class="badge b-green">mdm.bom.released.v1</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>모품목</th><th>자품목</th><th>자품목명</th><th>소요량(Qty/Per)</th><th>유형</th></tr></thead>
+                <tbody>
+                  <tr><td class="num">PRD-E2E-001</td><td class="num">SEMI-E2E-001</td><td>메인 PCB 어셈블리</td><td class="num">1.0</td><td><span class="badge b-blue">SF</span></td></tr>
+                  <tr><td class="num">PRD-E2E-001</td><td class="num">RM-HSG-01</td><td>알루미늄 방열 하우징</td><td class="num">1.0</td><td><span class="badge b-gray">RM</span></td></tr>
+                  <tr><td class="num">SEMI-E2E-001</td><td class="num">RM-E2E-001</td><td>MCU 제어 칩셋 32-bit</td><td class="num">2.0</td><td><span class="badge b-gray">RM</span></td></tr>
+                  <tr><td class="num">SEMI-E2E-001</td><td class="num">RM-CAP-10</td><td>적층 세라믹 커패시터</td><td class="num">12.0</td><td><span class="badge b-gray">RM</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>생산라인 · CAPA (MES Resource 동기화)</h2><span class="badge b-green">mes.resource.synced.v1</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>라인코드</th><th>라인명</th><th>MES WorkCenter</th><th>주간 CAPA</th><th>상태</th></tr></thead>
+                <tbody id="lineTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // AX-FPnMRP 정적 데모 상태 및 APS/MPS/MRP/MES 멱등 인터랙션
+    const state = {
+      apsMode: "EDD",
+      mesSeenIds: new Set(["evt-mes-20261206-001"]),
+      lines: [
+        { code: "SMT-L1", name: "SMT 고속 마운터 1라인", wc: "WC-SMT-01", cap: 1600, item: "PRD-E2E-001", weeks: [1760, 1500, 1450, 1550, 1400, 1380] },
+        { code: "SMT-L2", name: "SMT 범용 2라인", wc: "WC-SMT-02", cap: 1200, item: "PRD-INV-200", weeks: [1120, 1320, 1180, 1050, 1100, 1000] },
+        { code: "ASSY-L1", name: "최종 조립 1라인", wc: "WC-ASSY-01", cap: 1500, item: "PRD-E2E-001", weeks: [1380, 1420, 1480, 1350, 1300, 1280] },
+        { code: "TEST-L1", name: "자동 기능검사 1라인", wc: "WC-TEST-01", cap: 1400, item: "PRD-INV-200", weeks: [1100, 1180, 1220, 1150, 1100, 1080] }
+      ],
+      inventory: [
+        { code: "SEMI-E2E-001", name: "메인 PCB 어셈블리", type: "SF", qty: 420, safety: 200, moq: 200, lt: 3, pat: "KANBAN", perFg: 1 },
+        { code: "RM-E2E-001", name: "MCU 제어 칩셋 32-bit", type: "RM", qty: 1800, safety: 600, moq: 1000, lt: 14, pat: "PO", perFg: 2 },
+        { code: "RM-HSG-01", name: "알루미늄 방열 하우징", type: "RM", qty: 950, safety: 300, moq: 500, lt: 7, pat: "DO", perFg: 1 },
+        { code: "RM-CAP-10", name: "적층 세라믹 커패시터", type: "RM", qty: 18000, safety: 5000, moq: 10000, lt: 5, pat: "JIT", perFg: 12 }
+      ],
+      orders: [
+        { no: "SO-2026-0101", cust: "한빛전자", item: "PRD-E2E-001", qty: 800, due: "2026-12-11", planned: true },
+        { no: "SO-2026-0102", cust: "모빌리티코리아", item: "PRD-INV-200", qty: 650, due: "2026-12-12", planned: false },
+        { no: "SO-2026-0103", cust: "세진일렉트로닉스", item: "PRD-E2E-001", qty: 500, due: "2026-12-15", planned: false },
+        { no: "SO-2026-0104", cust: "케이파워", item: "PRD-INV-200", qty: 900, due: "2026-12-20", planned: true }
+      ],
+      results: [
+        { date: "2026-12-06", line: "SMT-L1", item: "PRD-E2E-001", qty: 1620, def: 9, src: "MES (evt-mes-20261206-001)" },
+        { date: "2026-12-06", line: "SMT-L2", item: "PRD-INV-200", qty: 1080, def: 8, src: "MES (evt-mes-20261206-002)" },
+        { date: "2026-12-05", line: "ASSY-L1", item: "PRD-E2E-001", qty: 1320, def: 7, src: "수동 입력" },
+        { date: "2026-12-05", line: "TEST-L1", item: "PRD-INV-200", qty: 800, def: 5, src: "수동 입력" }
+      ]
+    };
+
+    function showBanner(type, text) {
+      const el = document.getElementById("banner");
+      el.className = "banner show " + type;
+      document.getElementById("bannerText").textContent = text;
+    }
+    function hideBanner() { document.getElementById("banner").classList.remove("show"); }
+
+    function switchView(id) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + id).classList.add("active");
+      document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+      if (id === "dashboard") renderDashboard();
+      if (id === "aps") renderAps();
+      if (id === "mrp") runMrp(true);
+    }
+    document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+    document.getElementById("globalSearch").addEventListener("input", () => { renderOrders(); runMrp(true); });
+
+    // 1. Dashboard & CAPA Chart
+    function renderDashboard() {
+      const totalPlan = state.lines.reduce((s, l) => s + l.weeks[0], 0);
+      const totalQty = state.results.reduce((s, r) => s + r.qty, 0);
+      const totalDef = state.results.reduce((s, r) => s + r.def, 0);
+      const rate = totalPlan ? Math.round((totalQty / totalPlan) * 1000) / 10 : 0;
+      const defRate = totalQty ? Math.round((totalDef / totalQty) * 1000) / 10 : 0;
+      const unplanned = state.orders.filter(o => !o.planned).length;
+      let over = 0;
+      state.lines.forEach(l => l.weeks.forEach(w => { if (w > l.cap) over++; }));
+
+      document.getElementById("kpiRate").textContent = rate + "%";
+      document.getElementById("kpiRateSub").textContent = `실적 ${totalQty.toLocaleString()} / 계획 ${totalPlan.toLocaleString()} EA`;
+      document.getElementById("kpiUnplan").textContent = unplanned + "건";
+      document.getElementById("kpiOver").textContent = over + "곳";
+      document.getElementById("kpiOverBadge").className = "badge " + (over > 0 ? "b-red" : "b-green");
+      document.getElementById("kpiOverBadge").textContent = over > 0 ? "초과" : "정상";
+      document.getElementById("kpiDefect").textContent = defRate + "%";
+      document.getElementById("kpiDefectSub").textContent = `불량 ${totalDef} EA · mesEventId 멱등 수신`;
+
+      const svg = document.getElementById("capaSvg");
+      let rows = "";
+      state.lines.forEach((l, i) => {
+        const pct = Math.round((l.weeks[0] / l.cap) * 100);
+        const y = 26 + i * 44;
+        const w = Math.min(340, (pct / 120) * 340);
+        const color = pct > 100 ? "#DC2626" : pct >= 90 ? "#D97706" : "#16A34A";
+        rows += `
+          <text x="10" y="${y + 16}" font-size="12" font-weight="600" fill="#0F172A">${l.code}</text>
+          <rect x="85" y="${y}" width="340" height="24" rx="5" fill="#F1F5F9"/>
+          <rect x="85" y="${y}" width="${w}" height="24" rx="5" fill="${color}" opacity="0.88"/>
+          <text x="435" y="${y + 16}" font-size="12" font-weight="700" fill="${color}">${pct}%</text>`;
+      });
+      const line100 = 85 + (100 / 120) * 340;
+      svg.innerHTML = `${rows}<line x1="${line100}" y1="12" x2="${line100}" y2="195" stroke="#DC2626" stroke-dasharray="4,3"/>
+        <text x="${line100 - 16}" y="206" font-size="10" fill="#DC2626">100%</text>`;
+
+      document.getElementById("dashOrderTbody").innerHTML = state.orders.slice(0, 5).map(o => `<tr>
+        <td class="num"><strong>${o.no}</strong></td><td>${o.cust}</td><td class="num">${o.item}</td>
+        <td class="num">${o.qty.toLocaleString()}</td><td class="num">${o.due}</td>
+        <td>${o.planned ? '<span class="badge b-green">계획완료</span>' : '<span class="badge b-amber">미계획</span>'}</td>
+      </tr>`).join("");
+    }
+
+    // 2. APS Gantt
+    const apsPresets = {
+      EDD: {
+        name: "납기 준수 우선 (EDD)", make: "38.5 h", setup: "5.2 h", late: 0,
+        bars: [
+          { line: 0, x: 0, w: 14, lbl: "SO-101 (PRD-E2E)", c: "#2563EB" }, { line: 0, x: 14, w: 2, lbl: "SET", c: "#94A3B8" }, { line: 0, x: 16, w: 18, lbl: "SO-103 (PRD-E2E)", c: "#4F46E5" },
+          { line: 1, x: 0, w: 16, lbl: "SO-102 (PRD-INV)", c: "#16A34A" }, { line: 1, x: 16, w: 2.2, lbl: "SET", c: "#94A3B8" }, { line: 1, x: 18.2, w: 19, lbl: "SO-104 (PRD-INV)", c: "#0D9488" },
+          { line: 2, x: 6, w: 15, lbl: "ASSY SO-101", c: "#2563EB" }, { line: 2, x: 22, w: 16.5, lbl: "ASSY SO-103", c: "#4F46E5" },
+          { line: 3, x: 12, w: 13, lbl: "TEST SO-102", c: "#16A34A" }, { line: 3, x: 26, w: 12.5, lbl: "TEST SO-104", c: "#0D9488" }
+        ]
+      },
+      SETUP: {
+        name: "셋업 최소화 (Setup Opt)", make: "34.8 h", setup: "2.1 h", late: 1,
+        bars: [
+          { line: 0, x: 0, w: 31, lbl: "SO-101+103 통합배치 (PRD-E2E)", c: "#2563EB" },
+          { line: 1, x: 0, w: 33, lbl: "SO-102+104 통합배치 (PRD-INV)", c: "#16A34A" },
+          { line: 2, x: 5, w: 29.8, lbl: "ASSY 연속 배치", c: "#4F46E5" },
+          { line: 3, x: 10, w: 24.5, lbl: "TEST 연속 배치", c: "#0D9488" }
+        ]
+      },
+      LEVEL: {
+        name: "부하 평준화 (Leveling)", make: "41.0 h", setup: "3.8 h", late: 0,
+        bars: [
+          { line: 0, x: 0, w: 14, lbl: "SO-101", c: "#2563EB" }, { line: 0, x: 15.5, w: 13, lbl: "SO-103 (분산)", c: "#4F46E5" },
+          { line: 1, x: 0, w: 15, lbl: "SO-102", c: "#16A34A" }, { line: 1, x: 16.5, w: 14, lbl: "SO-104", c: "#0D9488" }, { line: 1, x: 31.5, w: 6, lbl: "SO-103 이관", c: "#4F46E5" },
+          { line: 2, x: 6, w: 14, lbl: "ASSY SO-101", c: "#2563EB" }, { line: 2, x: 21, w: 14, lbl: "ASSY SO-103", c: "#4F46E5" },
+          { line: 3, x: 10, w: 15, lbl: "TEST SO-102", c: "#16A34A" }, { line: 3, x: 26, w: 15, lbl: "TEST SO-104", c: "#0D9488" }
+        ]
+      }
+    };
+    function setApsMode(m) {
+      state.apsMode = m;
+      renderAps();
+      showBanner("info", `APS 3-Tier 스케줄링 전략이 [${apsPresets[m].name}]으로 재계산되었습니다.`);
+    }
+    function renderAps() {
+      const p = apsPresets[state.apsMode];
+      document.getElementById("apsModeBadge").textContent = state.apsMode;
+      document.getElementById("apsModeName").textContent = p.name;
+      document.getElementById("apsMake").textContent = p.make;
+      document.getElementById("apsSetup").textContent = p.setup;
+      document.getElementById("apsLate").textContent = p.late + "건";
+      document.getElementById("apsLateBadge").className = "badge " + (p.late === 0 ? "b-green" : "b-amber");
+      document.getElementById("apsLateBadge").textContent = p.late === 0 ? "OTD 100%" : "지연 1건";
+
+      const svg = document.getElementById("ganttSvg");
+      const scale = 760 / 48;
+      let grid = "";
+      for (let h = 0; h <= 48; h += 8) {
+        const x = 90 + h * scale;
+        grid += `<line x1="${x}" y1="20" x2="${x}" y2="205" stroke="#E2E8F0"/><text x="${x}" y="220" text-anchor="middle" font-size="11" fill="#64748B">${h}h</text>`;
+      }
+      const lanes = state.lines.map((l, i) => `<text x="10" y="${46 + i * 44}" font-size="12" font-weight="600" fill="#0F172A">${l.code}</text>`).join("");
+      const bars = p.bars.map(b => {
+        const x = 90 + b.x * scale, y = 26 + b.line * 44, w = b.w * scale;
+        return `<rect x="${x}" y="${y}" width="${w}" height="28" rx="5" fill="${b.c}" opacity="0.9"/>
+                <text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">${b.lbl}</text>`;
+      }).join("");
+      svg.innerHTML = grid + lanes + bars;
+    }
+
+    // 3. MPS
+    function renderMps() {
+      document.getElementById("mpsTbody").innerHTML = state.lines.map((l, li) => `<tr>
+        <td><strong>${l.code}</strong><div style="font-size:11px;color:var(--muted)" class="num">CAPA ${l.cap.toLocaleString()}</div></td>
+        <td class="num">${l.item}</td>
+        ${l.weeks.map((q, wi) => {
+          const pct = Math.round((q / l.cap) * 100);
+          const cls = pct > 100 ? "b-red" : pct >= 90 ? "b-amber" : "b-green";
+          return `<td>
+            <input class="mps-input num" type="number" value="${q}" step="50" onchange="updateMps(${li},${wi},this.value)" />
+            <div style="margin-top:4px;"><span class="badge ${cls} num">${pct}%</span></div>
+          </td>`;
+        }).join("")}
+      </tr>`).join("");
+    }
+    function updateMps(li, wi, val) {
+      state.lines[li].weeks[wi] = Math.max(0, Number(val) || 0);
+      renderMps(); renderDashboard(); runMrp(true);
+    }
+    function autoLevelMps() {
+      let moved = 0;
+      state.lines.forEach(l => {
+        for (let i = 0; i < l.weeks.length - 1; i++) {
+          if (l.weeks[i] > l.cap) {
+            const diff = l.weeks[i] - l.cap;
+            l.weeks[i] = l.cap;
+            l.weeks[i + 1] += diff;
+            moved += diff;
+          }
+        }
+      });
+      renderMps(); renderDashboard(); runMrp(true);
+      showBanner("success", moved > 0 ? `CAPA 초과분 ${moved.toLocaleString()} EA를 차주로 자동 평준화했습니다.` : "모든 주차가 주간 CAPA 이내입니다.");
+    }
+
+    // 4. MRP
+    function runMrp(silent) {
+      const q = (document.getElementById("globalSearch").value || "").toLowerCase();
+      const fgTotal = state.lines[0].weeks[0] + state.lines[0].weeks[1];
+      document.getElementById("mrpTbody").innerHTML = state.inventory
+        .filter(it => !q || (it.code + it.name).toLowerCase().includes(q))
+        .map(it => {
+          const gross = fgTotal * it.perFg;
+          const net = Math.max(0, gross + it.safety - it.qty);
+          const planned = net === 0 ? 0 : Math.ceil(net / it.moq) * it.moq;
+          return `<tr>
+            <td class="num"><strong>${it.code}</strong></td>
+            <td>${it.name}</td>
+            <td><span class="badge ${it.type === "SF" ? "b-blue" : "b-gray"}">${it.type}</span></td>
+            <td class="num">${gross.toLocaleString()}</td>
+            <td class="num">${it.qty.toLocaleString()}</td>
+            <td class="num">${it.safety.toLocaleString()}</td>
+            <td class="num"><strong>${net.toLocaleString()}</strong></td>
+            <td class="num">${it.moq.toLocaleString()} / ${it.lt}d</td>
+            <td class="num">${planned > 0 ? `<span class="badge b-amber">${planned.toLocaleString()} 발주필요</span>` : '<span class="badge b-green">충분</span>'}</td>
+            <td><span class="badge b-indigo">${it.pat}</span></td>
+          </tr>`;
+        }).join("");
+      if (!silent) showBanner("success", `MPS W49~W50(${fgTotal.toLocaleString()} EA) 기준 MRP 다단계 BOM 전개가 완료되었습니다.`);
+    }
+
+    // 5. Daily & MES
+    function renderResults() {
+      document.getElementById("resTbody").innerHTML = state.results.map(r => `<tr>
+        <td class="num">${r.date}</td><td><strong>${r.line}</strong></td><td class="num">${r.item}</td>
+        <td class="num">${r.qty.toLocaleString()}</td><td class="num">${r.def}</td><td><code>${r.src}</code></td>
+      </tr>`).join("");
+    }
+    let simCounter = 0;
+    function simMesEvent() {
+      simCounter++;
+      const evtId = simCounter % 2 === 1 ? "evt-mes-20261206-999" : "evt-mes-20261206-999";
+      if (state.mesSeenIds.has(evtId)) {
+        return showBanner("warn", `중복 차단 (Idempotent NOOP): mesEventId=${evtId}는 이미 반영된 이벤트입니다 (D-PP-01 멱등성 보장).`);
+      }
+      state.mesSeenIds.add(evtId);
+      state.results.unshift({ date: "2026-12-06", line: "SMT-L1", item: "PRD-E2E-001", qty: 180, def: 1, src: `MES (${evtId})` });
+      renderResults(); renderDashboard();
+      showBanner("success", `MES 생산실적(${evtId}, 양품 180 EA)이 정상 반영되었습니다. 버튼을 한 번 더 누르면 중복 차단을 확인할 수 있습니다.`);
+    }
+    document.getElementById("resultForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.results.unshift({
+        date: "2026-12-06",
+        line: document.getElementById("fResLine").value,
+        item: document.getElementById("fResItem").value,
+        qty: Number(document.getElementById("fResQty").value) || 0,
+        def: Number(document.getElementById("fResDef").value) || 0,
+        src: "수동 입력"
+      });
+      renderResults(); renderDashboard();
+      showBanner("success", "일별 생산실적이 등록되었습니다.");
+    });
+
+    // 6. Orders & Inventory
+    function renderOrders() {
+      const q = (document.getElementById("globalSearch").value || "").toLowerCase();
+      document.getElementById("orderTbody").innerHTML = state.orders
+        .filter(o => !q || (o.no + o.cust + o.item).toLowerCase().includes(q))
+        .map((o, i) => `<tr>
+          <td class="num"><strong>${o.no}</strong></td><td>${o.cust}</td><td class="num">${o.item}</td>
+          <td class="num">${o.qty.toLocaleString()}</td><td class="num">${o.due}</td>
+          <td>${o.planned ? '<span class="badge b-green">계획완료</span>' : `<button class="btn btn-blue" onclick="planOrder(${i})">MPS 배정</button>`}</td>
+        </tr>`).join("");
+
+      document.getElementById("invTbody").innerHTML = state.inventory.map((it, i) => `<tr>
+        <td class="num"><strong>${it.code}</strong></td><td>${it.name}</td>
+        <td><span class="badge b-gray">${it.type}</span></td>
+        <td class="num"><strong>${it.qty.toLocaleString()}</strong></td>
+        <td class="num">${it.safety.toLocaleString()}</td>
+        <td><button class="btn" onclick="addStock(${i})">+500 입고</button></td>
+      </tr>`).join("");
+    }
+    function planOrder(i) {
+      state.orders[i].planned = true;
+      state.lines[0].weeks[1] += state.orders[i].qty;
+      renderOrders(); renderMps(); renderDashboard();
+      showBanner("success", `${state.orders[i].no}가 MPS W50에 배정되었습니다.`);
+    }
+    function addStock(i) {
+      state.inventory[i].qty += 500;
+      renderOrders(); runMrp(true);
+      showBanner("success", `${state.inventory[i].code} 재고 +500 입고 완료. MRP 순소요량이 자동 갱신되었습니다.`);
+    }
+    document.getElementById("orderForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const no = "SO-2026-" + String(105 + state.orders.length).padStart(4, "0");
+      state.orders.unshift({
+        no,
+        cust: document.getElementById("fOrdCust").value.trim(),
+        item: document.getElementById("fOrdItem").value,
+        qty: Number(document.getElementById("fOrdQty").value) || 100,
+        due: document.getElementById("fOrdDue").value,
+        planned: false
+      });
+      renderOrders(); renderDashboard();
+      showBanner("success", `신규 수주 ${no}가 등록되었습니다.`);
+    });
+
+    // 7. Lines
+    function renderLines() {
+      document.getElementById("lineTbody").innerHTML = state.lines.map(l => `<tr>
+        <td class="num"><strong>${l.code}</strong></td><td>${l.name}</td><td class="num">${l.wc}</td>
+        <td class="num">${l.cap.toLocaleString()} EA/주</td><td><span class="badge b-green">ACTIVE</span></td>
+      </tr>`).join("");
+    }
+
+    renderDashboard(); renderAps(); renderMps(); runMrp(true); renderResults(); renderOrders(); renderLines();
+  </script>
+</body>
+</html>
