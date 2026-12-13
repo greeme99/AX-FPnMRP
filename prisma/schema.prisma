@@ -94,6 +94,8 @@ model BomLine {
 model Partner {
   id       Int          @id @default(autoincrement())
   code     String       @unique
+  // MDM 거래처 UUID (ADR-025 이중 키)
+  mdmPartnerId String?  @unique
   name     String
   type     PartnerType
   contact  String?
@@ -127,6 +129,8 @@ model Site {
   address    String?
   // ERP 조직 매핑 (Site→ERP company_code, 06 ADR-009)
   companyCode String?
+  // MDM 조직 마스터 버전 (com.ax.mdm.org.updated.v1 단조 가드)
+  mdmVersion Int?
   isActive   Boolean          @default(true)
   lines      ProductionLine[]
   facilities Facility[]

@@ -29,6 +29,15 @@ export interface MdmPartnerData {
   roles?: Array<{ role: string; isActive?: boolean }>;
 }
 
+export interface MdmOrgData {
+  entity: "COMPANY" | "PLANT";
+  companyCode: string;
+  plantCode?: string;
+  name: string;
+  status?: string;
+  version: number;
+}
+
 export interface MesResourceData {
   companyCode?: string;
   plantCode?: string;
@@ -161,12 +170,14 @@ export async function consumeMdmPartnerUpserted(
     where: { code: p.partnerCode },
     create: {
       code: p.partnerCode,
+      mdmPartnerId: p.id ?? null,
       name: p.partnerName,
       type: derivePartnerType(p.roles),
       contact: p.contact ?? null,
       isActive: (p.status ?? "ACTIVE") === "ACTIVE",
     },
     update: {
+      mdmPartnerId: p.id ?? undefined,
       name: p.partnerName,
       type: derivePartnerType(p.roles),
       contact: p.contact ?? undefined,
@@ -303,4 +314,35 @@ export async function consumeMesResourceSynced(
 
   await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
   return { applied: true, lineId: line.id, code: line.code, facilityCount };
+}
+
+// MDM 조직 마스터 수신. 사업장(PLANT)만 Site(code=plantCode)로 투영한다. 회사(COMPANY)는 Site 대상이 아니다.
+export async function consumeMdmOrgUpdated(
+  tx: Prisma.TransactionClient,
+  event: MdmCloudEvent<MdmOrgData>,
+) {
+  const p = event.data;
+  if (!event.id || !event.type || !p?.entity || !p.companyCode || typeof p.version !== "number") {
+    return { applied: false, reason: "INVALID_PAYLOAD" as const };
+  }
+  if (await tx.inboxEvent.findUnique({ where: { eventId: event.id } })) {
+    return { applied: false, reason: "DUPLICATE_EVENT" as const };
+  }
+  if (p.entity !== "PLANT" || !p.plantCode) {
+    await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
+    return { applied: false, reason: "NOT_APPLICABLE" as const };
+  }
+  const current = await tx.site.findUnique({ where: { code: p.plantCode }, select: { mdmVersion: true } });
+  if (current?.mdmVersion != null && current.mdmVersion > p.version) {
+    await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
+    return { applied: false, reason: "NOOP_STALE" as const };
+  }
+  const isActive = (p.status ?? "ACTIVE") === "ACTIVE";
+  const saved = await tx.site.upsert({
+    where: { code: p.plantCode },
+    create: { code: p.plantCode, name: p.name, companyCode: p.companyCode, mdmVersion: p.version, isActive },
+    update: { name: p.name, companyCode: p.companyCode, mdmVersion: p.version, isActive },
+  });
+  await tx.inboxEvent.create({ data: { eventId: event.id, type: event.type } });
+  return { applied: true, siteId: saved.id, code: saved.code };
 }
